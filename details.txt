@@ -1,0 +1,7 @@
+hoisted on firebase: https://cinemate-ai-45dfe.web.app
+used firebase for backend and authentication.
+
+To run:
+Just remember:
+- Terminal 1: Keep npx tailwindcss -i ./src/index.css -o ./src/output.css --watch running.
+- Terminal 2: Keep npm start running.
