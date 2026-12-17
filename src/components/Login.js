@@ -1,69 +1,99 @@
-
 import { useRef, useState } from "react";
 import Header from "./Header";
 import checkValidateData from "../utils/validate";
-import {  createUserWithEmailAndPassword ,signInWithEmailAndPassword} from "firebase/auth";
-import {auth} from "../utils/firebase"
+import {
+  createUserWithEmailAndPassword,
+  signInWithEmailAndPassword,
+  updateProfile,
+} from "firebase/auth";
+import { auth } from "../utils/firebase";
+
+import { useDispatch } from "react-redux";
+import { addUser } from "../utils/userSlice";
+import { BG_IMG, USER_AVT } from "../utils/constants";
 const Login = () => {
+  const [isSignInForm, setIsSignInForm] = useState(true);
+  const [errorMessage, setErrorMessage] = useState(null);
 
-const [isSignInForm,setIsSignInForm]=useState(true);
-const [errorMessage,setErrorMessage]=useState(null);
+  const dispatch = useDispatch();
+ 
+  const name = useRef(null);
+  const email = useRef(null);
+  const password = useRef(null);
 
-const email=useRef(null);
-const password=useRef(null);
+  const handleButtonClick = () => {
+    const msg = checkValidateData(email.current.value, password.current.value);
+    setErrorMessage(msg);
+    if (msg) return;
 
-const handleButtonClick=()=>{
-console.log(email.current.value);
-console.log(password.current.value);
-const msg=checkValidateData(email.current.value,password.current.value);
-setErrorMessage(msg);
-if(msg) return;
+    if (!isSignInForm) {
+      //Sign UP logic
+      createUserWithEmailAndPassword(
+        auth,
+        email.current.value,
+        password.current.value,
+      )
+        .then((userCredential) => {
+          const user = userCredential.user;
+          updateProfile(user, {
+            displayName: name.current.value,
+            photoURL:USER_AVT,
+          })
+            .then(() => {
+              const { uid, email, displayName, photoURL } = auth.currentUser;
+              dispatch(
+                addUser({
+                  uid: uid,
+                  email: email,
+                  displayName: displayName,
+                  photoURL: photoURL,
+                }),
+              );
+            })
+            .catch((error) => {
+              setErrorMessage(error.message);
+            });
+        })
+        .catch((error) => {
+          const errorCode = error.code;
+          const errorMessage = error.message;
+          setErrorMessage(errorCode + " " + errorMessage);
+        });
+    } else {
+      signInWithEmailAndPassword(
+        auth,
+        email.current.value,
+        password.current.value,
+      )
+        .then((userCredential) => {
+          const user = userCredential.user;
+          dispatch(
+            addUser({
+              uid: user.uid,
+              email: user.email,
+              displayName: user.displayName,
+              photoURL: user.photoURL,
+            }),
+          );
+        })
+        .catch((error) => {
+          const errorCode = error.code;
+          const errorMessage = error.message;
+          setErrorMessage(errorCode + " " + errorMessage);
+        });
+    }
+  };
 
-if(!isSignInForm){
-//Sign UP logic
-createUserWithEmailAndPassword(auth,email.current.value,password.current.value)
-  .then((userCredential) => {
-  
-    const user = userCredential.user;
-    console.log(user);
-    
-  })
-  .catch((error) => {
-    const errorCode = error.code;
-    const errorMessage = error.message;
-    setErrorMessage(errorCode+" "+errorMessage);
-  
-  });
-}else{
-signInWithEmailAndPassword(auth, email.current.value,password.current.value)
-  .then((userCredential) => {
-    
-    const user = userCredential.user;
-    console.log(user);
-    
-  })
-  .catch((error) => {
-    const errorCode = error.code;
-    const errorMessage = error.message;
-   setErrorMessage(errorCode+" "+errorMessage);
-    
-  });
-
-}
-}
-
-const toggleSignInForm=()=>{
-setIsSignInForm(!isSignInForm);
-}
-
+  const toggleSignInForm = () => {
+    setIsSignInForm(!isSignInForm);
+  };
 
   return (
     <div className="relative w-full h-screen">
-
       {/* Background */}
       <img
         className="absolute top-0 left-0 w-full h-full object-cover"
-        src="https://assets.nflxext.com/ffe/siteui/vlv3/8bb27017-c41b-40e2-b47d-263711819ff2/web/IN-en-20261207-TRIFECTA-perspective_ff5598ee-7dd4-458a-8775-5ac7ea6a1121_large.jpg"
+        src={BG_IMG}
         alt="background"
       />
 
@@ -75,28 +105,31 @@ setIsSignInForm(!isSignInForm);
       {/* Form */}
       <div className="relative z-10 flex justify-center items-center h-full">
         <form
-        onSubmit={(e)=>e.preventDefault()}
-         className="flex flex-col w-4/12 p-12 bg-black/80 text-white rounded-lg">
+          onSubmit={(e) => e.preventDefault()}
+          className="flex flex-col w-4/12 p-12 bg-black/80 text-white rounded-lg"
+        >
+          <h1 className="text-3xl font-bold mb-6">
+            {isSignInForm ? "Sign In" : "Sign Up"}
+          </h1>
 
-          <h1 className="text-3xl font-bold mb-6">{isSignInForm ? "Sign In" : "Sign Up"}</h1>
-
-
-          {!isSignInForm && <input
-            type="text"
-            placeholder="Full Name"
-            className="p-3 m-2 bg-gray-700 rounded"
-          />
-         }
+          {!isSignInForm && (
+            <input
+              ref={name}
+              type="text"
+              placeholder="Full Name"
+              className="p-3 m-2 bg-gray-700 rounded"
+            />
+          )}
 
           <input
-          ref={email}
+            ref={email}
             type="text"
             placeholder="Email Address"
             className="p-3 m-2 bg-gray-700 rounded"
           />
 
           <input
-          ref={password}
+            ref={password}
             type="password"
             placeholder="Password"
             className="p-3 m-2 bg-gray-700 rounded"
@@ -104,11 +137,20 @@ setIsSignInForm(!isSignInForm);
 
           <p className="text-red-600 font-bold text-lg p-2">{errorMessage}</p>
 
-          <button className="p-3 m-2 bg-red-600 rounded cursor-pointer" onClick={handleButtonClick}>
+          <button
+            className="p-3 m-2 bg-red-600 rounded cursor-pointer"
+            onClick={handleButtonClick}
+          >
             {isSignInForm ? "Sign In" : "Sign Up"}
-            
           </button>
-<p className="text-white p-4 font-bold cursor-pointer" onClick={toggleSignInForm}>{isSignInForm ? "New to Netflix? Sign Up Now" : "Already registered? Sign In"}</p>
+          <p
+            className="text-white p-4 font-bold cursor-pointer"
+            onClick={toggleSignInForm}
+          >
+            {isSignInForm
+              ? "New to Netflix? Sign Up Now"
+              : "Already registered? Sign In"}
+          </p>
         </form>
       </div>
     </div>
